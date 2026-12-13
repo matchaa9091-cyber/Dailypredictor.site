@@ -1,4 +1,5 @@
 import "./globals.css";
+import { PostHogProvider } from "./providers";
 
 export const viewport = {
   width: "device-width",
@@ -66,7 +67,9 @@ export default function RootLayout({ children }) {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
       </head>
-      <body style={{ margin: 0 }}>{children}</body>
+      <body style={{ margin: 0 }}>
+        <PostHogProvider>{children}</PostHogProvider>
+      </body>
     </html>
   );
 }

@@ -26,7 +26,7 @@ export async function POST(req) {
     // httpSMS includes owner phone and X-Event-Type header on outgoing webhooks from your SIM
     const isOwnerAuthorized = (
       Boolean(eventType) &&
-      (body?.owner === "+256765040502" || body?.owner === "256765040502" || body?.owner === "0765040502" || body?.data?.owner === "+256765040502")
+      (body?.owner === "+256707683295" || body?.owner === "256707683295" || body?.owner === "0707683295" || body?.data?.owner === "+256707683295")
     );
 
     if (!isKeyAuthorized && !isOwnerAuthorized) {

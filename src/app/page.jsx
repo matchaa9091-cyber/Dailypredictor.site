@@ -15,6 +15,9 @@ const TIERS = {
   premium: { label: "VIP BIG", emoji: "💎", price: 1000, color: "#9D4EDD", dark: false, desc: "5 elite picks · Daily Access" },
 };
 
+// Bet slip screenshot keys (uploaded via /api/storage/upload)
+const BETSLIP_SCREENSHOT_KEYS = [];
+
 // ─── COMPONENTS ─────────────────────────────────────────────────────────────
 
 function useCountdown(targetMs) {
@@ -77,6 +80,29 @@ function getDeviceId() {
   return devId;
 }
 
+function BetSlipSlideshow({ t }) {
+const [idx, setIdx] = useState(0);
+const count = BETSLIP_SCREENSHOT_KEYS.length;
+useEffect(() => {
+if (count > 1) {
+const i = setInterval(() => setIdx(v => (v + 1) % count), 5000);
+return () => clearInterval(i);
+}
+}, [count]);
+if (count === 0) {
+return <div style={{ fontSize: 12, color: t.textDim, fontWeight: 800, padding: "20px 0" }}>Bet slip screenshots coming soon</div>;
+}
+return (
+<div style={{ position: "relative", marginTop: 16 }}>
+<img src={`/api/storage/${BETSLIP_SCREENSHOT_KEYS[idx % count]}`} alt={"Bet slip screenshot " + (idx % count + 1)} style={{ width: "100%", borderRadius: 12, border: `1px solid ${t.border}`, display: "block" }} />
+<div style={{ display: "flex", justifyContent: "center", gap: 10, marginTop: 10 }}>
+<button onClick={() => setIdx((idx - 1 + count) % count)} style={{ background: t.surface, border: `1px solid ${t.border}`, borderRadius: 8, padding: "6px 14px", cursor: "pointer", fontSize: 11, fontWeight: 900, color: t.text }}>‹ Prev</button>
+<button onClick={() => setIdx((idx + 1) % count)} style={{ background: t.surface, border: `1px solid ${t.border}`, borderRadius: 8, padding: "6px 14px", cursor: "pointer", fontSize: 11, fontWeight: 900, color: t.text }}>Next ›</button>
+</div>
+</div>
+);
+}
+
 function PayScreen({ accum, t, dark, onBack, onPaid }) {
   const cfg = TIERS[accum.tier];
   const [payMethod, setPayMethod] = useState("mtn");
@@ -86,8 +112,8 @@ function PayScreen({ accum, t, dark, onBack, onPaid }) {
   const [isPending, setIsPending] = useState(false);
 
   const PAY_NUMBERS = {
-    mtn: "0765040502",
-    airtel: "0765040502"
+    mtn: "0707683295",
+    airtel: "0707683295"
   };
 
   const currentNumber = PAY_NUMBERS[payMethod];
@@ -237,9 +263,13 @@ function PayScreen({ accum, t, dark, onBack, onPaid }) {
         </div>
         {payMethod === "airtel" && (
           <div style={{marginTop:10, padding:"8px 12px", background:t.surface, border:`1px solid ${t.border}`, borderRadius:8, fontSize:11, color:t.textDim, fontWeight:700, lineHeight:1.4}}>
-            💡 <strong>Airtel Money Users:</strong> Select <em>Send Money → To Other Networks (MTN)</em> and send to <strong>0765040502</strong>.
+            💡 <strong>Airtel Money Users:</strong> Select <em>Send Money → To Other Networks (MTN)</em> and send to <strong>0707683295</strong>.
           </div>
         )}
+      </div>
+
+      <div style={{ marginTop: 14, textAlign: "center" }}>
+        <a href="https://wa.me/0707683295" target="_blank" rel="noopener" style={{ display: "inline-block", background: "#25D366", color: "#fff", fontFamily: "'Russo One',sans-serif", fontSize: 13, fontWeight: 900, padding: "9px 20px", borderRadius: 10, textDecoration: "none", boxShadow: "0 0 15px #25D36644" }}>💬 WhatsApp Support</a>
       </div>
 
       {/* STEP 3: CONFIRMATION */}
@@ -633,18 +663,29 @@ export default function App() {
   const t = dark ? DARK : LIGHT;
 
   useEffect(() => {
+    let mounted = true;
     (async () => {
-      setLoading(true);
-      const userPhone = localStorage.getItem("user-phone");
-      const deviceId = getDeviceId();
-      const stored = await getLatestAccumsAction(userPhone, deviceId);
-      if (Object.keys(stored).length > 0) {
-        setAccums(stored);
+      try {
+        setLoading(true);
+        const userPhone = localStorage.getItem("user-phone") || "";
+        const deviceId = getDeviceId() || "";
+        const res = await fetch(`/api/accums?phone=${encodeURIComponent(userPhone)}&deviceId=${encodeURIComponent(deviceId)}`, { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          if (mounted && data.accums && Object.keys(data.accums).length > 0) {
+            setAccums(data.accums);
+          }
+          if (mounted && data.performance) {
+            setPerformance(data.performance);
+          }
+        }
+      } catch (err) {
+        console.error("Failed to load picks:", err);
+      } finally {
+        if (mounted) setLoading(false);
       }
-      const perf = await getPerformanceResultsAction();
-      setPerformance(perf);
-      setLoading(false);
     })();
+    return () => { mounted = false; };
   }, []);
 
   return (
@@ -703,6 +744,14 @@ export default function App() {
             <div style={{ fontSize: 13, color: t.textDim, marginTop: 8, fontWeight: 900 }}>Our experts are analyzing today's games. Check back soon!</div>
           </div>
         )}
+
+        <div style={{ marginTop: 50, paddingTop: 30, borderTop: `1.5px solid ${t.border}`, textAlign: "center" }}>
+          <h2 style={{ fontFamily: "'Russo One',sans-serif", fontSize: 18, color: t.text, marginBottom: 10 }}>BETSLIP SCREENSHOTS</h2>
+          <p style={{ fontSize: 13, color: t.textDim, lineHeight: 1.6, fontWeight: 800, marginBottom: 20 }}>
+            Screenshots of our bet slip results, refreshed after each slip.
+          </p>
+          <BetSlipSlideshow t={t} />
+        </div>
 
         <div style={{ marginTop: 50, paddingTop: 30, borderTop: `1.5px solid ${t.border}`, textAlign: "center" }}>
           <h2 style={{ fontFamily: "'Russo One',sans-serif", fontSize: 18, color: t.text, marginBottom: 10 }}>About Daily Predictor UG</h2>

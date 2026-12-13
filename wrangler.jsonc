@@ -12,7 +12,7 @@
 		{
 			"binding": "DB",
 			"database_name": "daily-predictor-db",
-			"database_id": "2d89927b-c0b7-4fdb-8cf3-fbfe3cd15b21"
+			"database_id": "e7fcf243-7714-4dcc-8cd9-9a2d07b449e5"
 		}
 	],
 	"r2_buckets": [
@@ -21,5 +21,9 @@
 			"bucket_name": "daily-predictor-storage"
 		}
 	],
+	"vars": {
+		"NEXT_PUBLIC_POSTHOG_KEY": "phc_mZ8uHWbdAi4Xb96cwAeJG2HAxv9s6fKzbVf6THbpAmL7",
+		"NEXT_PUBLIC_POSTHOG_HOST": "https://us.i.posthog.com"
+	},
 	"workers_dev": true
 }
