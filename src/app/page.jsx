@@ -15,9 +15,6 @@ const TIERS = {
   premium: { label: "VIP BIG", emoji: "💎", price: 1000, color: "#9D4EDD", dark: false, desc: "5 elite picks · Daily Access" },
 };
 
-// Bet slip screenshot keys (uploaded via /api/storage/upload)
-const BETSLIP_SCREENSHOT_KEYS = [];
-
 // ─── COMPONENTS ─────────────────────────────────────────────────────────────
 
 function useCountdown(targetMs) {
@@ -81,26 +78,54 @@ function getDeviceId() {
 }
 
 function BetSlipSlideshow({ t }) {
-const [idx, setIdx] = useState(0);
-const count = BETSLIP_SCREENSHOT_KEYS.length;
-useEffect(() => {
-if (count > 1) {
-const i = setInterval(() => setIdx(v => (v + 1) % count), 5000);
-return () => clearInterval(i);
-}
-}, [count]);
-if (count === 0) {
-return <div style={{ fontSize: 12, color: t.textDim, fontWeight: 800, padding: "20px 0" }}>Bet slip screenshots coming soon</div>;
-}
-return (
-<div style={{ position: "relative", marginTop: 16 }}>
-<img src={`/api/storage/${BETSLIP_SCREENSHOT_KEYS[idx % count]}`} alt={"Bet slip screenshot " + (idx % count + 1)} style={{ width: "100%", borderRadius: 12, border: `1px solid ${t.border}`, display: "block" }} />
-<div style={{ display: "flex", justifyContent: "center", gap: 10, marginTop: 10 }}>
-<button onClick={() => setIdx((idx - 1 + count) % count)} style={{ background: t.surface, border: `1px solid ${t.border}`, borderRadius: 8, padding: "6px 14px", cursor: "pointer", fontSize: 11, fontWeight: 900, color: t.text }}>‹ Prev</button>
-<button onClick={() => setIdx((idx + 1) % count)} style={{ background: t.surface, border: `1px solid ${t.border}`, borderRadius: 8, padding: "6px 14px", cursor: "pointer", fontSize: 11, fontWeight: 900, color: t.text }}>Next ›</button>
-</div>
-</div>
-);
+  const [shots, setShots] = useState([]);
+  const [idx, setIdx] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const res = await fetch(`/api/betslip-screenshots?cb=${Date.now()}`, { cache: "no-store" });
+        const data = await res.json();
+        if (!cancelled && Array.isArray(data.screenshots)) {
+          setShots(data.screenshots.filter((s) => s && s.key));
+        }
+      } catch {
+        // Keep the last known list on a transient network error.
+      }
+    };
+    load();
+    const onVisible = () => { if (document.visibilityState === "visible") load(); };
+    window.addEventListener("focus", load);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", load);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
+
+  const count = shots.length;
+  useEffect(() => {
+    if (count > 1) {
+      const i = setInterval(() => setIdx((v) => (v + 1) % count), 5000);
+      return () => clearInterval(i);
+    }
+  }, [count]);
+
+  if (count === 0) {
+    return <div style={{ fontSize: 12, color: t.textDim, fontWeight: 800, padding: "20px 0" }}>Bet slip screenshots coming soon</div>;
+  }
+  const shot = shots[idx % count];
+  return (
+    <div style={{ position: "relative", marginTop: 16 }}>
+      <img src={shot.url || `/api/storage/${shot.key}`} alt={"Bet slip screenshot " + (idx % count + 1)} style={{ width: "100%", borderRadius: 12, border: `1px solid ${t.border}`, display: "block" }} />
+      <div style={{ display: "flex", justifyContent: "center", gap: 10, marginTop: 10 }}>
+        <button onClick={() => setIdx((idx - 1 + count) % count)} style={{ background: t.surface, border: `1px solid ${t.border}`, borderRadius: 8, padding: "6px 14px", cursor: "pointer", fontSize: 11, fontWeight: 900, color: t.text }}>‹ Prev</button>
+        <button onClick={() => setIdx((idx + 1) % count)} style={{ background: t.surface, border: `1px solid ${t.border}`, borderRadius: 8, padding: "6px 14px", cursor: "pointer", fontSize: 11, fontWeight: 900, color: t.text }}>Next ›</button>
+      </div>
+    </div>
+  );
 }
 
 function PayScreen({ accum, t, dark, onBack, onPaid }) {

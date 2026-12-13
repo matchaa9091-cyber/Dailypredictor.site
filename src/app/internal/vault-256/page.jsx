@@ -643,6 +643,145 @@ function PerformanceTab() {
   );
 }
 
+// ─── Bet Slip Screenshots Tab ────────────────────────────────────────────────
+function ScreenshotsTab() {
+  const [shots, setShots] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
+  const [file, setFile] = useState(null);
+  const [preview, setPreview] = useState("");
+  const [msg, setMsg] = useState("");
+  const [removing, setRemoving] = useState(null);
+
+  const loadShots = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/betslip-screenshots?cb=${Date.now()}`, { cache: "no-store" });
+      const data = await res.json();
+      setShots(Array.isArray(data.screenshots) ? data.screenshots : []);
+    } catch (e) {
+      setMsg("❌ Could not load screenshots: " + e.message);
+    }
+    setLoading(false);
+  };
+
+  useEffect(() => { loadShots(); }, []);
+
+  const pickFile = (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (preview) URL.revokeObjectURL(preview);
+    if (!f) { setFile(null); setPreview(""); return; }
+    setFile(f);
+    setPreview(URL.createObjectURL(f));
+    setMsg("");
+  };
+
+  const handleUpload = async () => {
+    if (!file) { setMsg("❌ Choose an image first."); return; }
+    setUploading(true);
+    setMsg("Uploading…");
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("folder", "betslip-screenshots");
+      const up = await fetch("/api/storage/upload", { method: "POST", body: fd });
+      const upData = await up.json().catch(() => ({}));
+      if (!up.ok || !upData.key) throw new Error(upData.error || "Upload failed");
+
+      const res = await fetch("/api/betslip-screenshots", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "add", key: upData.key }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not save screenshot list");
+
+      setShots(Array.isArray(data.screenshots) ? data.screenshots : []);
+      setMsg("✅ Screenshot saved — it is live on the homepage now.");
+      if (preview) URL.revokeObjectURL(preview);
+      setFile(null);
+      setPreview("");
+    } catch (e) {
+      setMsg("❌ " + e.message);
+    }
+    setUploading(false);
+  };
+
+  const handleRemove = async (shot) => {
+    if (!confirm("Remove this screenshot from the homepage?")) return;
+    setRemoving(shot.key);
+    try {
+      const res = await fetch("/api/betslip-screenshots", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "remove", key: shot.key }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not remove screenshot");
+      setShots(Array.isArray(data.screenshots) ? data.screenshots : []);
+      setMsg("🗑 Screenshot removed.");
+    } catch (e) {
+      setMsg("❌ " + e.message);
+    }
+    setRemoving(null);
+  };
+
+  return (
+    <div>
+      <div style={{ marginBottom: 25, background: DARK.surface, border: `1px solid ${DARK.border}`, borderRadius: 16, padding: 20 }}>
+        <div style={{ fontSize: 14, fontWeight: 900, color: DARK.green, marginBottom: 6, letterSpacing: 1 }}>📸 ADD RESULT SCREENSHOT</div>
+        <div style={{ fontSize: 11, color: DARK.textDim, marginBottom: 16 }}>Upload a bet slip result screenshot. The newest upload shows first on the homepage slideshow.</div>
+
+        <div style={{ display: "flex", gap: 15, alignItems: "center", flexWrap: "wrap" }}>
+          <label style={{ width: 110, height: 110, borderRadius: 12, border: `1.5px dashed ${DARK.border}`, background: DARK.bg, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", overflow: "hidden", flexShrink: 0 }}>
+            {preview ? (
+              <img src={preview} alt="Selected screenshot preview" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+            ) : (
+              <span style={{ fontSize: 11, color: DARK.textDim, fontWeight: 800, textAlign: "center", padding: 8 }}>Choose image</span>
+            )}
+            <input type="file" accept="image/*" onChange={pickFile} style={{ display: "none" }} />
+          </label>
+          <div style={{ flex: 1, minWidth: 180 }}>
+            <div style={{ fontSize: 11, color: DARK.textDim, marginBottom: 10, wordBreak: "break-all" }}>{file ? file.name : "No image selected yet"}</div>
+            <button onClick={handleUpload} disabled={uploading || !file} style={{ width: "100%", padding: "12px", background: file ? DARK.green : DARK.border, color: "#000", border: "none", borderRadius: 10, fontWeight: 900, cursor: file && !uploading ? "pointer" : "not-allowed" }}>
+              {uploading ? "UPLOADING…" : "UPLOAD SCREENSHOT"}
+            </button>
+          </div>
+        </div>
+        {msg && <div style={{ marginTop: 14, fontSize: 12, fontWeight: 800, color: msg.startsWith("❌") ? DARK.red : DARK.green }}>{msg}</div>}
+      </div>
+
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 15 }}>
+        <div style={{ fontSize: 12, fontWeight: 900, color: DARK.text }}>HOMEPAGE SLIDESHOW ({shots.length})</div>
+        <button onClick={loadShots} style={{ background: DARK.surface, border: `1px solid ${DARK.border}`, color: DARK.textDim, padding: "6px 12px", borderRadius: 8, fontSize: 11, cursor: "pointer" }}>↻ Refresh</button>
+      </div>
+
+      {loading ? (
+        <div style={{ color: DARK.textDim, fontSize: 12 }}>Loading…</div>
+      ) : shots.length === 0 ? (
+        <div style={{ textAlign: "center", padding: 30, border: `1px dashed ${DARK.border}`, borderRadius: 14, color: DARK.textDim }}>
+          <div style={{ fontSize: 28, marginBottom: 8 }}>🖼️</div>
+          <div style={{ fontWeight: 800 }}>No screenshots yet.</div>
+          <div style={{ fontSize: 12, marginTop: 4 }}>The homepage shows “coming soon” until the first upload.</div>
+        </div>
+      ) : (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 12 }}>
+          {shots.map((shot) => (
+            <div key={shot.key} style={{ background: DARK.surface, border: `1px solid ${DARK.border}`, borderRadius: 12, overflow: "hidden" }}>
+              <a href={shot.url} target="_blank" rel="noreferrer">
+                <img src={shot.url} alt="Bet slip result screenshot" style={{ width: "100%", display: "block", background: DARK.bg }} />
+              </a>
+              <button onClick={() => handleRemove(shot)} disabled={removing === shot.key} style={{ width: "100%", padding: "9px", background: "none", border: "none", borderTop: `1px solid ${DARK.border}`, color: DARK.red, fontSize: 11, fontWeight: 900, cursor: "pointer" }}>
+                {removing === shot.key ? "REMOVING…" : "🗑 REMOVE"}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── The Main Admin Logic ────────────────────────────────────────────────────
 function AdminDashboard() {
   // ── CREATE TAB state ───────────────────────────────────────────────────────
@@ -747,19 +886,20 @@ function AdminDashboard() {
       <h1 style={{ fontFamily: "'Russo One', sans-serif", fontSize: 22, marginBottom: 28, color: DARK.green, letterSpacing: 1 }}>⚡ PREDICTOR ADMIN</h1>
 
       {/* Tab switcher */}
-      <div style={{ display: "flex", gap: 10, marginBottom: 32 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 32 }}>
         {[
           { key: "create", label: "✏️ Create" },
           { key: "manage", label: "🗂️ Manage" },
           { key: "payments", label: "💰 Payments" },
           { key: "performance", label: "📈 Performance" },
           { key: "sms", label: "💬 SMS Logs" },
+          { key: "screenshots", label: "📸 Screenshots" },
         ].map(({ key, label }) => (
           <button
             key={key}
             onClick={() => setTab(key)}
             style={{
-              flex: 1, padding: "11px 8px", borderRadius: 12,
+              flex: "1 1 100px", padding: "11px 8px", borderRadius: 12,
               border: `1.5px solid ${tab === key ? DARK.green : DARK.border}`,
               background: tab === key ? "rgba(0,212,94,0.1)" : DARK.surface,
               color: tab === key ? DARK.green : DARK.textDim,
@@ -886,6 +1026,7 @@ function AdminDashboard() {
 
       {tab === "sms" && <SmsLogsTab />}
       {tab === "performance" && <PerformanceTab />}
+      {tab === "screenshots" && <ScreenshotsTab />}
 
       {editTarget && <EditModal accum={editTarget} onClose={() => setEditTarget(null)} onSaved={loadAccums} />}
     </div>
